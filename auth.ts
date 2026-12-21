@@ -5,6 +5,8 @@ import { users } from "@/lib/db/schema"
 import { randomUUID } from "crypto"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  // Required off Vercel: Auth.js only trusts the request host automatically there.
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
