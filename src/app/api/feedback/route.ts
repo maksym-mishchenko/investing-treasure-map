@@ -10,8 +10,12 @@ const STATS_API_KEY = process.env.STATS_API_KEY ?? "";
 const recentFeedback = new Map<string, number>();
 const COOLDOWN_MS = 10 * 60 * 1000;
 
+// Visitor text goes into a Markdown message; escape it so it stays plain text.
+const escapeMarkdown = (value: string) => value.replace(/[_*`[]/g, "\\$&");
+
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  // Cloudflare sets this itself; the first X-Forwarded-For entry is chosen by the caller.
+  const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
   const now = Date.now();
   const lastSent = recentFeedback.get(ip);
   if (lastSent && now - lastSent < COOLDOWN_MS) {
@@ -33,6 +37,10 @@ export async function POST(request: NextRequest) {
   }
 
   const { zone, rating } = body as { zone?: string; rating?: string };
+
+  if (zone && (typeof zone !== "string" || zone.length > 100)) {
+    return Response.json({ error: "Invalid zone" }, { status: 400 });
+  }
 
   if (type === "zone-rating") {
     if (typeof zone !== "string" || !["practical", "useful", "meh"].includes(rating ?? "")) {
@@ -61,29 +69,29 @@ export async function POST(request: NextRequest) {
     if (type === "zone-rating") {
       emoji = ratingValue === "practical" ? "🎯" : ratingValue === "useful" ? "💡" : "😐";
       lines[0] = `${emoji} *Zone Rating*`;
-      lines.push(`Zone: ${zoneSlug}`);
+      lines.push(`Zone: ${escapeMarkdown(zoneSlug ?? "")}`);
       lines.push(`Rating: ${ratingValue}`);
     } else if (type === "completion") {
       emoji = "🏆";
       lines[0] = `${emoji} *Journey Completed!*`;
       lines.push(`Rating: ${ratingValue}`);
-      if (message) lines.push(`Feedback: ${message}`);
+      if (message) lines.push(`Feedback: ${escapeMarkdown(message)}`);
     } else if (type === "feedback") {
       emoji = "💬";
       lines[0] = `${emoji} *General Feedback*`;
-      if (message) lines.push(message);
+      if (message) lines.push(escapeMarkdown(message));
     } else if (type === "topic-request") {
       emoji = "📚";
       lines[0] = `${emoji} *Topic Request*`;
-      if (message) lines.push(message);
+      if (message) lines.push(escapeMarkdown(message));
     } else if (type === "report-issue") {
       emoji = "🐛";
       lines[0] = `${emoji} *Issue Report*`;
-      if (message) lines.push(message);
+      if (message) lines.push(escapeMarkdown(message));
     } else {
       lines[0] = `${emoji} ${lines[0]}`;
       lines.push(`Type: ${type}`);
-      if (message) lines.push(`Message: ${message}`);
+      if (message) lines.push(`Message: ${escapeMarkdown(message)}`);
     }
     lines.push(`_${new Date().toISOString()}_`);
 
