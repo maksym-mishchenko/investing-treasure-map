@@ -46,20 +46,23 @@ describe("feedback route", () => {
     expect((await send("198.51.100.2")).status).toBe(429);
   });
 
-  it("escapes Markdown in the message and zone", async () => {
+  it("escapes HTML in the message and zone", async () => {
     const { POST } = await route();
+    const evil = '<a href="https://evil.example">x</a>';
 
     await POST(
       request(
-        { type: "zone-rating", rating: "meh", zone: "[x](https://evil.example)" },
+        { type: "zone-rating", rating: "meh", zone: evil },
         { "cf-connecting-ip": "203.0.113.8" },
       ),
     );
-    expect(sentText()).toContain("Zone: \\[x](https://evil.example)");
+    expect(sentText()).not.toContain("<a ");
+    expect(sentText()).toContain("Zone: &lt;a href=");
 
     fetchMock.mockClear();
-    await POST(request({ type: "feedback", message: "*a_b`" }, { "cf-connecting-ip": "203.0.113.9" }));
-    expect(sentText()).toContain("\\*a\\_b\\`");
+    await POST(request({ type: "feedback", message: "a & <b>" }, { "cf-connecting-ip": "203.0.113.9" }));
+    expect(sentText()).toContain("a &amp; &lt;b&gt;");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).parse_mode).toBe("HTML");
   });
 
   it("rejects an oversized zone", async () => {
