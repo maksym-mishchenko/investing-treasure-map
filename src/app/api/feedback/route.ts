@@ -15,8 +15,9 @@ const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 export async function POST(request: NextRequest) {
-  // Cloudflare sets this itself; the first X-Forwarded-For entry is chosen by the caller.
-  const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
+  // Cloudflare sets cf-connecting-ip and Vercel sets x-real-ip; the first X-Forwarded-For entry is chosen by the caller.
+  const ip =
+    request.headers.get("cf-connecting-ip")?.trim() || request.headers.get("x-real-ip")?.trim() || "unknown";
   const now = Date.now();
   const lastSent = recentFeedback.get(ip);
   if (lastSent && now - lastSent < COOLDOWN_MS) {

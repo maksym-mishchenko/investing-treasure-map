@@ -46,6 +46,16 @@ describe("feedback route", () => {
     expect((await send("198.51.100.2")).status).toBe(429);
   });
 
+  it("falls back to X-Real-IP where Cloudflare's header is absent", async () => {
+    const { POST } = await route();
+    const send = (ip: string) => POST(request({ type: "liked" }, { "x-real-ip": ip }));
+
+    expect((await send("203.0.113.20")).status).toBe(200);
+    // A second visitor must not be limited by the first one's message.
+    expect((await send("203.0.113.21")).status).toBe(200);
+    expect((await send("203.0.113.20")).status).toBe(429);
+  });
+
   it("escapes HTML in the message and zone", async () => {
     const { POST } = await route();
     const evil = '<a href="https://evil.example">x</a>';
